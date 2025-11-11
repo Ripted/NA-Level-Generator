@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Narrow Arrow Level Generator</title>
+    <style>
+        body { background-color: #000; color: #fff; font-family: Arial, sans-serif; text-align: center; }
+        canvas { border: 1px solid #333; background-color: #000; }
+        button { margin: 10px; padding: 10px 20px; font-size: 16px; }
+    </style>
+</head>
+<body>
+    <h1>Narrow Arrow Random Level Generator</h1>
+    <canvas id="levelCanvas" width="800" height="1200"></canvas>
+    <br>
+    <button onclick="generateLevel()">Generate New Level</button>
+    <p>This website generates a random level inspired by Narrow Arrow. Walls are placed randomly with types: white (wall), red (kill), green (bounce), blue (boost), and finish (checkered line). Some walls spin. Zones are semi-transparent areas: green (boost), blue (ice), red (no brake). The purple arrow represents a possible start position.</p>
+    <p>If you need more features or adjustments, provide more details about the level format or specific rules!</p>
+
+    <script>
+        const canvas = document.getElementById('levelCanvas');
+        const ctx = canvas.getContext('2d');
+        const gridSize = 20;
+        const width = canvas.width;
+        const height = canvas.height;
+
+        let walls = [];
+        let zones = [];
+        let finishLine = null;
+        let startArrow = { x: width / 2, y: height - 50, angle: 90 }; // Pointing up
+
+        function drawGrid() {
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 1;
+            for (let x = 0; x <= width; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= height; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+        }
+
+        function randomInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function generateLevel() {
+            walls = [];
+            zones = [];
+            finishLine = null;
+
+            // Generate zones (3-5 random rectangles)
+            const numZones = randomInt(3, 5);
+            for (let i = 0; i < numZones; i++) {
+                const zoneType = ['green', 'blue', 'red'][randomInt(0, 2)];
+                const zoneWidth = randomInt(100, 400);
+                const zoneHeight = randomInt(100, 400);
+                const x = randomInt(0, width - zoneWidth);
+                const y = randomInt(0, height - zoneHeight);
+                zones.push({ x, y, w: zoneWidth, h: zoneHeight, type: zoneType });
+            }
+
+            // Generate walls (20-50)
+            const numWalls = randomInt(20, 50);
+            for (let i = 0; i < numWalls; i++) {
+                const size = randomInt(4, 32) * 5; // Scale to pixels
+                const angle = randomInt(0, 359);
+                const x = randomInt(0, width);
+                const y = randomInt(0, height);
+                const types = ['white', 'red', 'green', 'blue'];
+                const type = types[randomInt(0, types.length - 1)];
+                const spinSpeed = Math.random() < 0.3 ? randomInt(1, 10) : 0; // 30% chance to spin
+                walls.push({ x, y, size, angle, type, spinSpeed, currentAngle: angle });
+            }
+
+            // Add finish line (one special wall)
+            const finishSize = randomInt(20, 50) * 5;
+            const finishAngle = randomInt(0, 359);
+            const finishX = randomInt(0, width);
+            const finishY = randomInt(0, height / 2); // Upper half
+            finishLine = { x: finishX, y: finishY, size: finishSize, angle: finishAngle, currentAngle: finishAngle };
+
+            drawLevel();
+        }
+
+        function drawZones() {
+            zones.forEach(zone => {
+                ctx.fillStyle = zone.type === 'green' ? 'rgba(0, 255, 0, 0.3)' :
+                                zone.type === 'blue' ? 'rgba(0, 0, 255, 0.3)' :
+                                'rgba(255, 0, 0, 0.3)';
+                ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+            });
+        }
+
+        function drawWalls() {
+            walls.forEach(wall => {
+                ctx.save();
+                ctx.translate(wall.x, wall.y);
+                ctx.rotate(wall.currentAngle * Math.PI / 180);
+                ctx.beginPath();
+                ctx.moveTo(-wall.size / 2, 0);
+                ctx.lineTo(wall.size / 2, 0);
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = wall.type;
+                ctx.stroke();
+                ctx.restore();
+            });
+        }
+
+        function drawFinishLine() {
+            if (finishLine) {
+                ctx.save();
+                ctx.translate(finishLine.x, finishLine.y);
+                ctx.rotate(finishLine.currentAngle * Math.PI / 180);
+                const patternSize = 10;
+                for (let i = -finishLine.size / 2; i < finishLine.size / 2; i += patternSize * 2) {
+                    ctx.fillStyle = '#000';
+                    ctx.fillRect(i, -2, patternSize, 4);
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(i + patternSize, -2, patternSize, 4);
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawStartArrow() {
+            ctx.save();
+            ctx.translate(startArrow.x, startArrow.y);
+            ctx.rotate(startArrow.angle * Math.PI / 180);
+            ctx.beginPath();
+            ctx.moveTo(0, -20);
+            ctx.lineTo(10, 10);
+            ctx.lineTo(-10, 10);
+            ctx.closePath();
+            ctx.fillStyle = 'purple';
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function animateSpinning() {
+            walls.forEach(wall => {
+                if (wall.spinSpeed > 0) {
+                    wall.currentAngle = (wall.currentAngle + wall.spinSpeed / 10) % 360;
+                }
+            });
+        }
+
+        function drawLevel() {
+            ctx.clearRect(0, 0, width, height);
+            drawGrid();
+            drawZones();
+            drawWalls();
+            drawFinishLine();
+            drawStartArrow();
+        }
+
+        function animate() {
+            animateSpinning();
+            drawLevel();
+            requestAnimationFrame(animate);
+        }
+
+        generateLevel();
+        animate();
+    </script>
+</body>
+</html>
